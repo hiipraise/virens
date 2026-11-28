@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
@@ -24,12 +24,18 @@ export default function PaymentCallbackPage() {
   const [state, setState] = useState<CallbackState>('loading')
   const [message, setMessage] = useState('Confirming your payment...')
   const [destination, setDestination] = useState('/settings')
+  // StrictMode mounts effects twice in development; without this, one payment
+  // would create two campaigns from the same pending draft.
+  const handled = useRef(false)
 
   const reference = useMemo(() => searchParams.get('reference') || searchParams.get('trxref') || '', [searchParams])
   const status = useMemo(() => searchParams.get('status') || '', [searchParams])
   const paymentType = useMemo(() => searchParams.get('type') || '', [searchParams])
 
   useEffect(() => {
+    if (handled.current) return
+    handled.current = true
+
     const handleCallback = async () => {
       if (status === 'cancelled') {
         setState('error')

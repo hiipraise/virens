@@ -1,9 +1,12 @@
 import { motion } from 'framer-motion'
+import { useMutation } from '@tanstack/react-query'
 import { X, Lock, Download, User, Tag } from 'lucide-react'
 import type { Pin } from '@/types'
 import { useAuthStore } from '@/store/authStore'
+import { apiPost } from '@/lib/api'
 import { formatPrice } from '@/utils/format'
 import { usePinActions } from '@/hooks/usePinActions'
+import toast from 'react-hot-toast'
 
 interface DownloadModalProps {
   pin: Pin
@@ -27,7 +30,23 @@ export default function DownloadModal({ pin, onClose }: DownloadModalProps) {
   const canDownloadSubscriber =
     pin.downloadPermission === 'subscribers_only' &&
     user?.subscriptionTier !== 'none'
-  const needsPurchase = pin.downloadPermission === 'paid'
+  const canDownloadPurchased = pin.downloadPermission === 'paid' && Boolean(pin.isPurchased)
+  const needsPurchase = pin.downloadPermission === 'paid' && !pin.isPurchased
+
+  const purchase = useMutation({
+    mutationFn: () =>
+      apiPost<{ authorization_url?: string; url?: string }>('/payments/initiate', {
+        type: 'download_purchase',
+        pinId: pin.id,
+        amount: pin.downloadPrice || pin.salePrice || pin.originalPrice || 0,
+      }),
+    onSuccess: (data) => {
+      const url = data.authorization_url || data.url
+      if (url) window.location.href = url
+      else toast.error('Unable to start purchase')
+    },
+    onError: () => toast.error('Unable to start purchase'),
+  })
 
   const handleDownload = async () => {
     await download()
@@ -123,7 +142,7 @@ export default function DownloadModal({ pin, onClose }: DownloadModalProps) {
               <Lock size={14} className="text-virens-error" />
               <p className="text-sm text-virens-error">Downloads disabled by creator</p>
             </div>
-          ) : canDownloadFree || canDownloadSubscriber ? (
+          ) : canDownloadFree || canDownloadSubscriber || canDownloadPurchased ? (
             <button onClick={handleDownload} className="btn-primary w-full flex items-center justify-center gap-2">
               <Download size={16} />
               Download Free
@@ -134,9 +153,21 @@ export default function DownloadModal({ pin, onClose }: DownloadModalProps) {
               Subscribe to Download
             </a>
           ) : (
-            <button className="btn-primary w-full flex items-center justify-center gap-2">
+            <button
+              onClick={() => {
+                if (!user) {
+                  toast.error('Sign in to purchase downloads')
+                  return
+                }
+                purchase.mutate()
+              }}
+              disabled={purchase.isPending}
+              className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50"
+            >
               <Tag size={14} />
-              Purchase {formatPrice(pin.downloadPrice || 0, pin.currency)}
+              {purchase.isPending
+                ? 'Starting checkout…'
+                : `Purchase ${formatPrice(pin.downloadPrice || 0, pin.currency)}`}
             </button>
           )}
 

@@ -43,6 +43,7 @@ type LocalState = {
   reports: Report[]
   ads: Ad[]
   follows: Record<string, string[]>
+  purchases: string[]
   payments: Record<string, { type: string; amount: number; status: 'success' }>
   currentUserId: string | null
 }
@@ -53,6 +54,43 @@ const delay = () => new Promise((resolve) => window.setTimeout(resolve, LATENCY_
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 const uid = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 9)}`
+
+// Uploads are kept in localStorage, so images are re-encoded small enough to survive a reload.
+// Blob URLs would break as soon as the page refreshes.
+async function prepareImage(file: File): Promise<{ url: string; width?: number; height?: number }> {
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+
+  // Animated GIFs and videos keep their blob URL: re-encoding would flatten them,
+  // and base64 video would overflow localStorage.
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') {
+    return { url: URL.createObjectURL(file) }
+  }
+
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const element = new Image()
+    element.onload = () => resolve(element)
+    element.onerror = reject
+    element.src = source
+  })
+
+  const maxEdge = 1400
+  const scale = Math.min(1, maxEdge / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(image.width * scale)
+  canvas.height = Math.round(image.height * scale)
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+
+  return {
+    url: canvas.toDataURL('image/jpeg', 0.82),
+    width: image.width,
+    height: image.height,
+  }
+}
 
 function svgData(title: string, tags: string[], accent = '#1DB954') {
   const label = encodeURIComponent(title)
@@ -238,6 +276,7 @@ function seedState(): LocalState {
     reports,
     ads,
     follows: { u_guest: ['u_mira', 'u_kai'], u_admin: ['u_mira', 'u_kai', 'u_ama'] },
+    purchases: [],
     payments: {},
     currentUserId: 'u_guest',
   }
@@ -246,7 +285,11 @@ function seedState(): LocalState {
 function loadState(): LocalState {
   try {
     const saved = window.localStorage.getItem(STORE_KEY)
-    if (saved) return JSON.parse(saved) as LocalState
+    if (saved) {
+      const parsed = JSON.parse(saved) as LocalState
+      parsed.purchases = parsed.purchases ?? []
+      return parsed
+    }
   } catch {
     // Ignore malformed localStorage and reseed below.
   }
@@ -285,7 +328,9 @@ function page<T>(items: T[], params: Params = {}): PaginatedResponse<T> {
 
 function withCreatorFlags(pin: Pin): Pin {
   const latestCreator = state.users.find((u) => u.id === pin.creator.id) ?? pin.creator
-  return { ...pin, creator: latestCreator }
+  const viewer = currentUser()
+  const isFollowing = viewer ? (state.follows[viewer.id] ?? []).includes(latestCreator.id) : false
+  return { ...pin, creator: { ...latestCreator, isFollowing }, isPurchased: state.purchases.includes(pin.id) }
 }
 
 function filteredPins(params: Params = {}) {
@@ -422,11 +467,20 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
     const active = ensureUser()
     const title = String(form.get('title') || 'Untitled upload')
     const tags = JSON.parse(String(form.get('tags') || '[]')) as string[]
-    const mediaUrl = form.get('file') instanceof File ? URL.createObjectURL(form.get('file') as File) : svgData(title, tags)
+    const file = form.get('file')
+    const prepared = file instanceof File ? await prepareImage(file) : null
+    const mediaUrl = prepared?.url ?? svgData(title, tags)
     const pin = makePin(uid('pin'), active, title, tags.length ? tags : ['upload', 'local'], state.pins.length + 1, {
       description: String(form.get('description') || ''),
       mediaUrl,
       thumbnailUrl: mediaUrl,
+      ...(prepared?.width && prepared.height
+        ? {
+            originalWidth: prepared.width,
+            originalHeight: prepared.height,
+            aspectRatio: prepared.width / prepared.height,
+          }
+        : {}),
       downloadPermission: String(form.get('download_permission') || 'free') as DownloadPermission,
       isForSale: String(form.get('is_for_sale')) === 'true',
       originalPrice: Number(form.get('original_price')) || undefined,
@@ -453,7 +507,8 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
   if (method === 'GET' && userMatch) {
     const found = state.users.find((u) => u.username === userMatch[1] || u.id === userMatch[1])
     if (!found) throw new Error('User not found')
-    return clone(found) as T
+    const viewer = currentUser()
+    return clone({ ...found, isFollowing: viewer ? (state.follows[viewer.id] ?? []).includes(found.id) : false }) as T
   }
 
   const userPinsMatch = path.match(/^\/users\/([^/]+)\/pins$/)
@@ -519,7 +574,7 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
     const active = ensureUser()
     const form = body as FormData
     const file = form.get('file')
-    const url = file instanceof File ? URL.createObjectURL(file) : active.avatar
+    const url = file instanceof File ? (await prepareImage(file)).url : active.avatar
     state.users = state.users.map((u) => u.id === active.id ? { ...u, avatar: url, updatedAt: new Date().toISOString() } : u)
     saveState(state)
     return clone(currentUser()) as T
@@ -607,16 +662,17 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
   }
 
   if (method === 'POST' && path === '/payments/initiate') {
-    const payload = body as { type: string; amount?: number; tier?: SubscriptionTier }
+    const payload = body as { type: string; amount?: number; tier?: SubscriptionTier; pinId?: string }
     const amount = payload.amount ?? (payload.tier === 'pro' ? 4500 : payload.tier === 'creator_support' ? 9000 : 700)
     const reference = uid('localpay')
     state.payments[reference] = { type: payload.type, amount, status: 'success' }
+    if (payload.pinId && !state.purchases.includes(payload.pinId)) state.purchases.push(payload.pinId)
     if (payload.type === 'subscription') {
       const active = currentUser()
       if (active) state.users = state.users.map((u) => u.id === active.id ? { ...u, subscriptionTier: (payload.tier ?? 'basic') as SubscriptionTier } : u)
     }
     saveState(state)
-    const url = `/payment/callback?reference=${reference}&status=success&type=${encodeURIComponent(payload.type)}`
+    const url = `/payments/callback?reference=${reference}&status=success&type=${encodeURIComponent(payload.type)}`
     return { authorization_url: url, url } as T
   }
 

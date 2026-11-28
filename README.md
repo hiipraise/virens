@@ -81,6 +81,22 @@ Any email/password can be used because authentication is simulated. Useful seede
 
 Sign in as `nova` to reach the admin dashboard, moderation queue, report triage, and user management.
 
+## Demo walkthrough
+
+Every step below works in the browser with no backend. This is the intended end-to-end tour.
+
+1. **Browse** — the feed (For You / Trending / Latest), tag filters, Explore and Search all load from seeded data.
+2. **Sign in** — use any of the demo emails with any password; the session is remembered locally.
+3. **Upload** — `/upload`, drop an image, add a title and tags, then publish. You land on the new pin. Photos are downscaled and stored in the browser, so they survive a refresh; videos and GIFs keep a session-only blob URL.
+4. **Engage** — like, save, repost, comment and reply, follow a creator, then save a pin into a new collection from the save dialog.
+5. **Manage your account** — edit your profile from your own page, or use `/settings` for privacy, notification preferences, password and payout details.
+6. **Subscribe** — `/subscribe` → simulated ₦700 checkout → confirmation screen, and your plan shows as active in Settings.
+7. **Advertise** — `/ads` → Create Ad → fill the campaign → simulated ₦200 payment → the campaign appears in your list.
+8. **Moderate** — sign out, sign in as `nova@virens.local`, open `/admin`: approve or remove flagged pins, resolve reports, and verify/ban users.
+9. **Start over** — clear the storage keys under [State Reset](#state-reset) to return to seeded data.
+
+Payments, subscriptions and payouts are simulated in the browser. There is no gateway, no card is stored, and no money moves.
+
 ## Feature Set
 
 - Responsive discovery feed with For You, Trending, Latest, tags, infinite paging, and masonry layout.

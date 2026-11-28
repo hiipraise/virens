@@ -48,6 +48,7 @@ export default function PinDetailPage() {
     mutationFn: () =>
       apiPost<{ authorization_url?: string; url?: string }>('/payments/initiate', {
         type: 'asset_purchase',
+        pinId: pin?.id,
         amount: pin?.salePrice || pin?.originalPrice || 0,
       }),
     onSuccess: (data) => {
@@ -201,7 +202,14 @@ export default function PinDetailPage() {
                 </div>
                 <span className="text-xs text-virens-white-muted">@{pin.creator.username}</span>
               </div>
-              {!isOwnPin && <FollowButton username={pin.creator.username} size="sm" />}
+              {!isOwnPin && (
+                <FollowButton
+                  key={pin.creator.username}
+                  username={pin.creator.username}
+                  initialFollowing={pin.creator.isFollowing}
+                  size="sm"
+                />
+              )}
             </Link>
 
             {/* Engagement stats */}
@@ -281,11 +289,15 @@ export default function PinDetailPage() {
                 </div>
                 <button
                   onClick={handlePurchase}
-                  disabled={purchase.isPending}
+                  disabled={purchase.isPending || pin.isPurchased}
                   className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-50"
                 >
                   <Tag size={14} />
-                  {purchase.isPending ? 'Starting checkout…' : 'Purchase Asset'}
+                  {pin.isPurchased
+                    ? 'Purchased'
+                    : purchase.isPending
+                      ? 'Starting checkout…'
+                      : 'Purchase Asset'}
                 </button>
               </div>
             )}

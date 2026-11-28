@@ -19,6 +19,11 @@ Audit performed on the current tree. Every item marked done was changed and then
 | Admin content | Page was a placeholder card with no moderation data | Fixed |
 | Admin users | "Ban" reused `isPrivate`, so banned accounts only looked private and could never be unbanned | Fixed |
 | Ads manager | `CreateAdModal` was imported but never rendered, so "Create Ad" and "Create Campaign" did nothing | Fixed |
+| Checkout | The mock API returned `/payment/callback` while the router only declared `/payments/callback`, so every subscription and ad payment ended on the 404 page | Fixed |
+| Uploads | Uploaded media and avatars used blob URLs, which break as soon as the page refreshes | Fixed |
+| Purchases | Paying for a paid download or an asset changed nothing; the flow ended at the confirmation screen | Fixed |
+| Checkout | A single ad payment created two campaigns when React StrictMode ran the callback effect twice | Fixed |
+| Following | Profile and pin follow buttons always started at "Follow" after a reload | Fixed |
 | Dead code | A strict `--noUnusedLocals` pass found 24 unused imports/locals across components, plus an unused `MediaPlayer` prop | Removed |
 | Mock API | `updateUserCounts()` added the live follower count to itself on every call, inflating follower totals | Fixed |
 | Mock API | Removing content from the report queue did not change the reported pin's status | Fixed |
@@ -55,6 +60,7 @@ Audit performed on the current tree. Every item marked done was changed and then
 - [x] Report content flow
 - [x] Protected download rules (free / subscribers / paid / none)
 - [x] Asset purchase starts a simulated checkout and lands on the payment callback
+- [x] A completed purchase unlocks the paid download and marks the asset as purchased
 
 ### Profiles & social
 - [x] Creator profiles with pins, liked, reposts and collections tabs
@@ -67,6 +73,7 @@ Audit performed on the current tree. Every item marked done was changed and then
 ### Upload & collections
 - [x] Upload with drag-and-drop, metadata, tags and commerce flags
 - [x] Upload validation and progress feedback
+- [x] Uploaded photos survive a reload; video/GIF previews are session-only
 - [x] Collection list per creator
 - [x] Collection creation from the collections page
 - [x] Collection detail with its pins
@@ -112,10 +119,12 @@ These are product decisions for a frontend-only demo, not unfinished work:
 - Password change and account deletion operate only on local browser state.
 - Notification delivery is local; preferences are stored but do not send anything.
 
-## Suggested next steps if this becomes a real product
+## If this ever becomes a real product
+
+The demo already covers the full workflow, so none of this is needed to show it off. Production work would only be:
 
 1. Replace the mock adapter in `apps/web/src/lib/api.ts` with a real API client, keeping the same method surface.
 2. Move auth to a real provider and store sessions in httpOnly cookies.
-3. Upload media to object storage and store signed URLs instead of object URLs.
-4. Add a real payment provider for subscriptions, ads and asset purchases.
-5. Add integration tests around the mock API routes before swapping them out.
+3. Upload media to object storage and store signed URLs.
+4. Swap the simulated checkout for a real payment provider.
+5. Move the seeded data into a database.

@@ -53,6 +53,7 @@ export interface User {
   isVerified: boolean;
   isPrivate: boolean;
   isBanned?: boolean;
+  isFollowing?: boolean;
   pinnedMediaUrl?: string;
   pinnedMediaType?: MediaType;
   followersCount: number;
@@ -106,6 +107,7 @@ export interface Pin {
   isLiked?: boolean;
   isSaved?: boolean;
   isReposted?: boolean;
+  isPurchased?: boolean;
 
   // Metadata
   collectionId?: string;

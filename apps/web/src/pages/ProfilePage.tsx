@@ -139,7 +139,11 @@ export default function ProfilePage() {
                       </button>
                     ) : (
                       <>
-                        <FollowButton username={profile.username} />
+                        <FollowButton
+                          key={profile.username}
+                          username={profile.username}
+                          initialFollowing={profile.isFollowing}
+                        />
                         <button
                           onClick={() => setShowReport(true)}
                           className="btn-ghost text-virens-white-muted"
