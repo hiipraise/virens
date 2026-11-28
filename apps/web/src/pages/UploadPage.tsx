@@ -5,17 +5,14 @@ import { Helmet } from "react-helmet-async";
 import {
   Upload,
   X,
-  Tag,
   Lock,
   DollarSign,
   Eye,
-  EyeOff,
   Shield,
   Bot,
   ImageIcon,
   Video,
   FileImage,
-  Info,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { apiUpload } from "@/lib/api";

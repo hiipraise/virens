@@ -4,18 +4,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Heart,
   Bookmark,
-  Share2,
   Download,
-  MoreHorizontal,
   Eye,
   Lock,
-  ShieldCheck,
   Repeat2,
   Bot,
-  Tag,
 } from "lucide-react";
 import type { Pin } from "@/types";
-import { useAuthStore } from "@/store/authStore";
 import { usePinActions } from "@/hooks/usePinActions";
 import { formatNumber, formatPrice } from "@/utils/format";
 import MediaPlayer from "@/components/pins/MediaPlayer";
@@ -28,7 +23,6 @@ interface PinCardProps {
 }
 
 export default function PinCard({ pin, showCreator = true }: PinCardProps) {
-  const { user } = useAuthStore();
   const [hovered, setHovered] = useState(false);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);

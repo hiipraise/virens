@@ -35,6 +35,12 @@ const NOTIFICATION_ITEMS = [
   'Payout updates',
 ]
 
+function getPasswordError(next: string, confirm: string): string {
+  if (next && next.length < 8) return 'Use at least 8 characters'
+  if (confirm && next !== confirm) return 'Passwords do not match'
+  return ''
+}
+
 function loadNotificationPrefs(): Record<string, boolean> {
   const defaults = Object.fromEntries(NOTIFICATION_ITEMS.map((item) => [item, true]))
   try {
@@ -124,12 +130,7 @@ export default function SettingsPage() {
     onError: () => toast.error('Could not delete account'),
   })
 
-  const passwordError =
-    password.next && password.next.length < 8
-      ? 'Use at least 8 characters'
-      : password.confirm && password.next !== password.confirm
-        ? 'Passwords do not match'
-        : ''
+  const passwordError = getPasswordError(password.next, password.confirm)
   const canSubmitPassword =
     !!password.current && password.next.length >= 8 && password.next === password.confirm
 
@@ -142,6 +143,8 @@ export default function SettingsPage() {
   }
 
   if (!user) return null
+
+  const activeTier = user.subscriptionTier === 'none' ? null : SUBSCRIPTION_TIERS[user.subscriptionTier]
 
   return (
     <>
@@ -280,19 +283,19 @@ export default function SettingsPage() {
                 <div className="p-4 glass rounded-xl border border-virens-green/20 flex items-center justify-between">
                   <div>
                     <p className="font-display font-bold text-virens-white capitalize">
-                      {user.subscriptionTier === 'none' ? 'Free Plan' : (SUBSCRIPTION_TIERS as Record<string,{name:string;price:number}>)[user.subscriptionTier]?.name}
+                      {activeTier ? activeTier.name : 'Free Plan'}
                     </p>
-                    {user.subscriptionTier !== 'none' && (
+                    {activeTier && (
                       <p className="text-xs text-virens-white-muted mt-0.5">
-                        ₦{(SUBSCRIPTION_TIERS as Record<string,{price:number}>)[user.subscriptionTier]?.price.toLocaleString()}/mo
+                        ₦{activeTier.price.toLocaleString()}/mo
                       </p>
                     )}
                   </div>
-                  {user.subscriptionTier !== 'none' && (
+                  {activeTier && (
                     <span className="badge-green text-xs flex items-center gap-1"><Check size={10} />Active</span>
                   )}
                 </div>
-                {user.subscriptionTier === 'none'
+                {!activeTier
                   ? <Link to="/subscribe" className="btn-primary text-center text-sm">Upgrade Plan</Link>
                   : <button
                       onClick={() => cancelSubscription.mutate()}

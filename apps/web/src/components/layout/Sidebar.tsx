@@ -1,8 +1,7 @@
 import { NavLink, Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import {
-  Home, Compass, Search, Upload, Bookmark, Bell,
-  Settings, BarChart2, Megaphone, LogOut, ShieldCheck,
+  Home, Compass, Search, Upload,
+  Settings, Megaphone, LogOut, ShieldCheck,
   User, CreditCard
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'

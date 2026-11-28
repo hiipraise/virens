@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
-import { Search, ShieldCheck, Ban, ChevronDown, RotateCcw } from 'lucide-react'
+import { Search, ShieldCheck, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { apiGet, apiPost } from '@/lib/api'
 import type { User } from '@/types'
-import { formatDate, formatRelativeTime } from '@/utils/format'
+import { formatDate } from '@/utils/format'
 import toast from 'react-hot-toast'
 
 const ROLES = ['user', 'creator', 'staff', 'admin', 'superadmin'] as const

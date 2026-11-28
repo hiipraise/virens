@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { X, User, Globe, Lock, Camera } from 'lucide-react'
+import { X, User, Globe, Camera } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiPatch, apiUpload } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'

@@ -9,7 +9,6 @@ interface MediaPlayerProps {
   alt: string
   isProtected?: boolean
   autoPlay?: boolean
-  controls?: boolean
 }
 
 export default function MediaPlayer({
@@ -19,7 +18,6 @@ export default function MediaPlayer({
   alt,
   isProtected = false,
   autoPlay = false,
-  controls = false,
 }: MediaPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(autoPlay)

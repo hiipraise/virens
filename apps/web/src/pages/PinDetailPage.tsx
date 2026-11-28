@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async'
 import { motion } from 'framer-motion'
 import {
   Heart, Bookmark, Share2, Download, Repeat2, Flag,
-  Lock, Tag, Bot, ShieldCheck, MoreHorizontal, Link2
+  Lock, Tag, Bot
 } from 'lucide-react'
 import { apiGet, apiPost } from '@/lib/api'
 import toast from 'react-hot-toast'
@@ -14,7 +14,6 @@ import MediaPlayer from '@/components/pins/MediaPlayer'
 import ProtectedOverlay from '@/components/dam/ProtectedOverlay'
 import DownloadModal from '@/components/dam/DownloadModal'
 import MasonryFeed from '@/components/feed/MasonryFeed'
-import PinCardSkeleton from '@/components/pins/PinCardSkeleton'
 import { useState } from 'react'
 import { usePinActions } from '@/hooks/usePinActions'
 import { useAuthStore } from '@/store/authStore'
@@ -120,7 +119,6 @@ export default function PinDetailPage() {
                 type={pin.mediaType}
                 alt={pin.title}
                 isProtected={isProtected}
-                controls
               />
               {isProtected && (
                 <ProtectedOverlay watermark={pin.hasVisibleWatermark ? pin.creator.username : undefined} />

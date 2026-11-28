@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { motion } from 'framer-motion'
 import { Megaphone, TrendingUp, Eye, MousePointer, Plus, DollarSign } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence } from 'framer-motion'
@@ -118,6 +117,10 @@ export default function AdsPage() {
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {showCreate && <CreateAdModal onClose={() => setShowCreate(false)} />}
+      </AnimatePresence>
     </>
   )
 }

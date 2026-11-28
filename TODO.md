@@ -18,6 +18,8 @@ Audit performed on the current tree. Every item marked done was changed and then
 | Pin detail | "Purchase Asset" button had no handler | Fixed |
 | Admin content | Page was a placeholder card with no moderation data | Fixed |
 | Admin users | "Ban" reused `isPrivate`, so banned accounts only looked private and could never be unbanned | Fixed |
+| Ads manager | `CreateAdModal` was imported but never rendered, so "Create Ad" and "Create Campaign" did nothing | Fixed |
+| Dead code | A strict `--noUnusedLocals` pass found 24 unused imports/locals across components, plus an unused `MediaPlayer` prop | Removed |
 | Mock API | `updateUserCounts()` added the live follower count to itself on every call, inflating follower totals | Fixed |
 | Mock API | Removing content from the report queue did not change the reported pin's status | Fixed |
 | Dependencies | 20 packages were declared but never imported (all Radix primitives, Swiper, embla, react-player, vike, date-fns, etc.) | Removed |
@@ -83,6 +85,7 @@ Audit performed on the current tree. Every item marked done was changed and then
 - [x] Payment callback verification with success/error states
 - [x] Ad campaign creation with simulated ad payment
 - [x] Ads manager with campaign stats
+- [x] Ads Manager opens the campaign modal from both CTAs
 - [x] Payout details
 
 ### Admin

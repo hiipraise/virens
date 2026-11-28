@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { motion } from 'framer-motion'
 import Masonry from 'react-masonry-css'
 import type { Pin } from '@/types'
@@ -86,7 +86,7 @@ export default function MasonryFeed({
         className="masonry-grid"
         columnClassName="masonry-col"
       >
-        {items.map((item, i) =>
+        {items.map((item) =>
           item.type === 'pin' ? (
             <PinCard key={item.pin.id} pin={item.pin} />
           ) : (

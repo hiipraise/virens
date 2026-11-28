@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, Search, Eye, EyeOff, Bot, BotOff } from 'lucide-react'
 import { useFeedStore } from '@/store/feedStore'
 import NotificationBell from '@/components/ui/NotificationBell'

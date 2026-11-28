@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { X, Lock, Download, ShieldCheck, User, Tag } from 'lucide-react'
+import { X, Lock, Download, User, Tag } from 'lucide-react'
 import type { Pin } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 import { formatPrice } from '@/utils/format'
