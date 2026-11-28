@@ -189,7 +189,9 @@ function seedState(): LocalState {
 
   const pins = Array.from({ length: 36 }, (_, i) => {
     const creator = users[1 + (i % 3)]
-    return makePin(`pin_${i + 1}`, creator, `${['Emerald', 'Kinetic', 'Signal', 'Velvet', 'Solar', 'Nocturne'][i % 6]} Study ${i + 1}`, tagSets[i % tagSets.length], i)
+    // A few seeded pins sit in the moderation queue so the admin views are populated.
+    const moderationStatus = i === 4 || i === 17 ? 'flagged' : i === 29 ? 'removed' : 'published'
+    return makePin(`pin_${i + 1}`, creator, `${['Emerald', 'Kinetic', 'Signal', 'Velvet', 'Solar', 'Nocturne'][i % 6]} Study ${i + 1}`, tagSets[i % tagSets.length], i, { status: moderationStatus })
   })
   users.forEach((u) => { u.pinsCount = pins.filter((pin) => pin.creator.id === u.id).length })
 
@@ -259,6 +261,10 @@ function saveState(state: LocalState) {
 
 let state = loadState()
 
+// Seeded follower totals are the baseline; follows made in-app are added on top of it.
+// Without this, every recalculation inflated follower counts.
+const followerBaselines = new Map<string, number>(state.users.map((u) => [u.id, u.followersCount]))
+
 function currentUser() {
   return state.users.find((u) => u.id === state.currentUserId) ?? null
 }
@@ -321,7 +327,9 @@ function updateUserCounts() {
     ...u,
     pinsCount: state.pins.filter((pin) => pin.creator.id === u.id).length,
     followingCount: state.follows[u.id]?.length ?? 0,
-    followersCount: Object.values(state.follows).filter((ids) => ids.includes(u.id)).length + u.followersCount,
+    followersCount:
+      (followerBaselines.get(u.id) ?? 0) +
+      Object.values(state.follows).filter((ids) => ids.includes(u.id)).length,
   }))
 }
 
@@ -332,7 +340,10 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
 
   if (method === 'POST' && path === '/auth/login') {
     const payload = body as { email: string }
-    const user = state.users.find((u) => u.email === payload.email || u.username === payload.email.split('@')[0]) ?? state.users[4]
+    const user =
+      state.users.find((u) => u.email === payload.email || u.username === payload.email.split('@')[0]) ??
+      state.users.find((u) => u.role === 'user') ??
+      state.users[0]
     return createSession(user) as T
   }
 
@@ -482,6 +493,28 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
     return clone(currentUser()) as T
   }
 
+  if (method === 'POST' && path === '/users/me/password') {
+    ensureUser()
+    const payload = body as { currentPassword: string; newPassword: string }
+    if (!payload.currentPassword || !payload.newPassword || payload.newPassword.length < 8) {
+      throw new Error('Choose a password of at least 8 characters')
+    }
+    return { ok: true } as T
+  }
+
+  if (method === 'DELETE' && path === '/users/me') {
+    const active = ensureUser()
+    state.pins = state.pins.filter((pin) => pin.creator.id !== active.id)
+    state.collections = state.collections.filter((collection) => collection.owner.id !== active.id)
+    state.comments = state.comments.filter((comment) => comment.author.id !== active.id)
+    state.users = state.users.filter((u) => u.id !== active.id)
+    delete state.follows[active.id]
+    state.currentUserId = null
+    saveState(state)
+    window.localStorage.removeItem(TOKEN_KEY)
+    return { ok: true } as T
+  }
+
   if (method === 'POST' && path === '/users/me/avatar') {
     const active = ensureUser()
     const form = body as FormData
@@ -625,7 +658,26 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
   }
   const adminReportMatch = path.match(/^\/admin\/reports\/([^/]+)\/(resolve|dismiss|remove_content)$/)
   if (method === 'POST' && adminReportMatch) {
+    const report = state.reports.find((r) => r.id === adminReportMatch[1])
     state.reports = state.reports.map((r) => r.id === adminReportMatch[1] ? { ...r, status: adminReportMatch[2] === 'dismiss' ? 'dismissed' : 'resolved', resolvedAt: new Date().toISOString(), resolvedBy: currentUser() ?? undefined } : r)
+    if (adminReportMatch[2] === 'remove_content' && report?.targetType === 'pin') {
+      state.pins = state.pins.map((pin) => pin.id === report.targetId ? { ...pin, status: 'removed', updatedAt: new Date().toISOString() } : pin)
+    }
+    saveState(state)
+    return { ok: true } as T
+  }
+  if (method === 'GET' && path === '/admin/content') {
+    const status = String(params.status ?? '')
+    const items = state.pins.map(withCreatorFlags).filter((pin) => (!status || pin.status === status))
+    return { items: clone(items), total: items.length } as T
+  }
+  const adminContentMatch = path.match(/^\/admin\/content\/([^/]+)\/(approve|remove)$/)
+  if (method === 'POST' && adminContentMatch) {
+    state.pins = state.pins.map((pin) =>
+      pin.id === adminContentMatch[1]
+        ? { ...pin, status: adminContentMatch[2] === 'remove' ? 'removed' : 'published', updatedAt: new Date().toISOString() }
+        : pin,
+    )
     saveState(state)
     return { ok: true } as T
   }
@@ -637,7 +689,15 @@ async function route<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url
   }
   const adminUserMatch = path.match(/^\/admin\/users\/([^/]+)\/(ban|unban|verify)$/)
   if (method === 'POST' && adminUserMatch) {
-    state.users = state.users.map((u) => u.id === adminUserMatch[1] ? { ...u, isVerified: adminUserMatch[2] === 'verify' ? true : u.isVerified, isPrivate: adminUserMatch[2] === 'ban' ? true : adminUserMatch[2] === 'unban' ? false : u.isPrivate } : u)
+    state.users = state.users.map((u) =>
+      u.id === adminUserMatch[1]
+        ? {
+            ...u,
+            isVerified: adminUserMatch[2] === 'verify' ? true : u.isVerified,
+            isBanned: adminUserMatch[2] === 'ban' ? true : adminUserMatch[2] === 'unban' ? false : u.isBanned,
+          }
+        : u,
+    )
     saveState(state)
     return { ok: true } as T
   }

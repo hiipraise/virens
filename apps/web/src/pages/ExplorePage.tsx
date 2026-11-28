@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import { motion } from 'framer-motion'
 import { apiGet } from '@/lib/api'
@@ -10,10 +10,19 @@ import { useState } from 'react'
 export default function ExplorePage() {
   const [activeTag, setActiveTag] = useState<string | null>(null)
 
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useQuery({
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['explore', activeTag],
-    queryFn: () => apiGet<PaginatedResponse<Pin>>('/pins/explore', { tag: activeTag, page: 1 }),
-  }) as any
+    queryFn: ({ pageParam = 1 }) =>
+      apiGet<PaginatedResponse<Pin>>('/pins/explore', {
+        tag: activeTag,
+        page: pageParam,
+        page_size: 24,
+      }),
+    getNextPageParam: (last) => (last.hasNext ? last.page + 1 : undefined),
+    initialPageParam: 1,
+  })
+
+  const pins = data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <>
@@ -29,7 +38,7 @@ export default function ExplorePage() {
         <TagStrip activeTag={activeTag} onSelect={setActiveTag} />
         <motion.div key={activeTag} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
           <MasonryFeed
-            pins={data?.items ?? []}
+            pins={pins}
             isLoading={isLoading}
             isFetchingMore={isFetchingNextPage}
             hasMore={hasNextPage}

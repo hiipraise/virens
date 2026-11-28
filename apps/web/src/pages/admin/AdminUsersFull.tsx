@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
-import { Search, ShieldCheck, Ban, ChevronDown } from 'lucide-react'
+import { Search, ShieldCheck, Ban, ChevronDown, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { apiGet, apiPost } from '@/lib/api'
 import type { User } from '@/types'
@@ -89,7 +89,10 @@ export default function AdminUsersFull() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`badge text-xs capitalize ${user.role === 'superadmin' ? 'badge-green' : 'badge-gray'}`}>{user.role}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`badge text-xs capitalize ${user.role === 'superadmin' ? 'badge-green' : 'badge-gray'}`}>{user.role}</span>
+                            {user.isBanned && <span className="badge text-xs bg-red-400/10 text-red-400 border-red-400/20">Banned</span>}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <span className={`badge text-xs capitalize ${user.subscriptionTier !== 'none' ? 'badge-green' : 'badge-gray'}`}>
@@ -107,12 +110,21 @@ export default function AdminUsersFull() {
                                 Verify
                               </button>
                             )}
-                            <button
-                              onClick={() => banMut.mutate({ id: user.id, action: 'ban' })}
-                              className="text-xs px-2 py-1 rounded-lg bg-red-400/10 text-red-400 border border-red-400/20 hover:bg-red-400/20 transition-colors"
-                            >
-                              Ban
-                            </button>
+                            {user.isBanned ? (
+                              <button
+                                onClick={() => banMut.mutate({ id: user.id, action: 'unban' })}
+                                className="text-xs px-2 py-1 rounded-lg bg-virens-green/10 text-virens-green border border-virens-green/20 hover:bg-virens-green/20 transition-colors flex items-center gap-1"
+                              >
+                                <RotateCcw size={11} /> Unban
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => banMut.mutate({ id: user.id, action: 'ban' })}
+                                className="text-xs px-2 py-1 rounded-lg bg-red-400/10 text-red-400 border border-red-400/20 hover:bg-red-400/20 transition-colors"
+                              >
+                                Ban
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

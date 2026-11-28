@@ -1,12 +1,13 @@
-import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import { motion } from 'framer-motion'
 import {
   Heart, Bookmark, Share2, Download, Repeat2, Flag,
   Lock, Tag, Bot, ShieldCheck, MoreHorizontal, Link2
 } from 'lucide-react'
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
+import toast from 'react-hot-toast'
 import type { Pin } from '@/types'
 import { formatNumber, formatPrice, formatDate } from '@/utils/format'
 import MediaPlayer from '@/components/pins/MediaPlayer'
@@ -42,6 +43,32 @@ export default function PinDetailPage() {
   })
 
   const { toggleLike, repost, share } = usePinActions(pinId!)
+  const navigate = useNavigate()
+
+  const purchase = useMutation({
+    mutationFn: () =>
+      apiPost<{ authorization_url?: string; url?: string }>('/payments/initiate', {
+        type: 'asset_purchase',
+        amount: pin?.salePrice || pin?.originalPrice || 0,
+      }),
+    onSuccess: (data) => {
+      const nextUrl = data.authorization_url || data.url
+      if (nextUrl) {
+        window.location.href = nextUrl
+        return
+      }
+      toast.error('Unable to start purchase')
+    },
+    onError: () => toast.error('Unable to start purchase'),
+  })
+
+  const handlePurchase = () => {
+    if (!user) {
+      navigate('/login')
+      return
+    }
+    purchase.mutate()
+  }
 
   if (isLoading || !pin) {
     return (
@@ -254,9 +281,13 @@ export default function PinDetailPage() {
                     <span className="badge-green text-xs">Save {savings}%</span>
                   )}
                 </div>
-                <button className="btn-primary w-full flex items-center justify-center gap-2 text-sm">
+                <button
+                  onClick={handlePurchase}
+                  disabled={purchase.isPending}
+                  className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                >
                   <Tag size={14} />
-                  Purchase Asset
+                  {purchase.isPending ? 'Starting checkout…' : 'Purchase Asset'}
                 </button>
               </div>
             )}

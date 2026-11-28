@@ -52,6 +52,7 @@ export interface User {
   subscriptionTier: SubscriptionTier;
   isVerified: boolean;
   isPrivate: boolean;
+  isBanned?: boolean;
   pinnedMediaUrl?: string;
   pinnedMediaType?: MediaType;
   followersCount: number;
